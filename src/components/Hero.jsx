@@ -7,7 +7,6 @@ import {
   LayersIcon,
   ShieldIcon,
 } from './Icons'
-import PackageStatusBadge from './PackageStatusBadge'
 
 export default function Hero({ onNavigate }) {
   const [pkgManager, setPkgManager] = useState('npm')
@@ -67,9 +66,6 @@ export default function Hero({ onNavigate }) {
         <div className="grid lg:grid-cols-12 gap-12 lg:gap-8 items-center">
           {/* Left Column: Centered on mobile, Editorial Left on Desktop */}
           <div className="lg:col-span-6 animate-fade-up flex flex-col items-center text-center lg:items-start lg:text-left">
-            {/* Live Package & Registry Status Badge */}
-            <PackageStatusBadge onNavigate={onNavigate} />
-
             {/* Headline */}
             <h1 className="text-[2rem] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.032em] text-slate-900 leading-[1.09]">
               <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">

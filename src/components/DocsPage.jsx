@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CORE_SUBMODULES, PACKAGE_META } from '../data/devkitData'
+import { CHANGELOG_DATA, CORE_SUBMODULES, PACKAGE_META, VERSIONS_DATA } from '../data/devkitData'
 import {
   CORE_CATEGORY_META,
   CORE_IMPLEMENTED_COUNT,
@@ -62,6 +62,7 @@ export default function DocsPage({ activePath = '/docs/getting-started', onNavig
 
   const isApiReference = normalizedDocPath === '/docs/api-reference'
   const isCoreOverview = normalizedDocPath === '/docs/core'
+  const isReleases = normalizedDocPath === '/docs/releases'
   const coreCategory = CORE_CATEGORY_META.find((c) => c.path === normalizedDocPath) ?? null
   const pageData = DOC_PAGES_CONTENT[normalizedDocPath] ?? DOC_PAGES_CONTENT['/docs/getting-started']
 
@@ -72,7 +73,9 @@ export default function DocsPage({ activePath = '/docs/getting-started', onNavig
 
   const tocItems = isApiReference
     ? CORE_SUBMODULES.map((sub) => ({ id: sub.id, label: sub.name }))
-    : isCoreOverview
+    : isReleases
+      ? CHANGELOG_DATA.releases.map((r) => ({ id: `v-${r.version}`, label: `v${r.version}` }))
+      : isCoreOverview
       ? [
           { id: 'core-tree', label: 'Core Architecture' },
           { id: 'core-principles', label: 'Imports & Tree-Shaking' },
@@ -193,15 +196,19 @@ export default function DocsPage({ activePath = '/docs/getting-started', onNavig
 
   const pageTitle = isApiReference
     ? 'API Reference'
-    : isCoreOverview
-      ? 'Core JavaScript Utilities'
-      : coreCategory
-        ? coreCategory.title
-        : pageData.title
+    : isReleases
+      ? 'Releases & Changelog'
+      : isCoreOverview
+        ? 'Core JavaScript Utilities'
+        : coreCategory
+          ? coreCategory.title
+          : pageData.title
 
   const pageSubtitle = isApiReference
     ? `Verified TypeScript signatures and constants exported from ${PACKAGE_META.npmName}@${PACKAGE_META.version}.`
-    : isCoreOverview
+    : isReleases
+      ? `Synchronized release history and changelog for ${PACKAGE_META.npmName} (latest: v${VERSIONS_DATA.latest}).`
+      : isCoreOverview
       ? `${CORE_IMPLEMENTED_COUNT} implemented utilities across 7 categories (${CORE_PLANNED_TOTAL} planned Phase 2 scope).`
       : coreCategory
         ? `${coreCategory.description} (${coreCategory.implementedCount} implemented • ${coreCategory.testCount} unit tests).`
@@ -319,8 +326,68 @@ export default function DocsPage({ activePath = '/docs/getting-started', onNavig
               )}
             </header>
 
-            {/* /docs/core Overview with Architecture Diagram */}
-            {isCoreOverview ? (
+            {/* /docs/releases Synchronized Release History */}
+            {isReleases ? (
+              <div className="mt-8 space-y-6">
+                <section className="surface-card rounded-3xl p-6 bg-gradient-to-br from-white to-blue-50/40">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-blue-700 font-semibold">
+                        Latest Release
+                      </span>
+                      <h2 className="text-2xl font-bold font-mono text-slate-900 mt-1">
+                        {PACKAGE_META.npmName}@{VERSIONS_DATA.latest}
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`${PACKAGE_META.githubUrl}/releases/tag/${VERSIONS_DATA.latestTag}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-full text-xs font-semibold bg-white border border-slate-200 hover:border-blue-300 text-slate-700"
+                      >
+                        GitHub Release
+                      </a>
+                      <a
+                        href={PACKAGE_META.npmUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white"
+                      >
+                        npm Package
+                      </a>
+                    </div>
+                  </div>
+                </section>
+
+                {CHANGELOG_DATA.releases.map((rel) => (
+                  <article
+                    key={rel.version}
+                    id={`v-${rel.version}`}
+                    className="surface-card rounded-3xl p-6 bg-white/95 scroll-mt-24"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                      <h3 className="text-lg font-bold font-mono text-slate-900">v{rel.version}</h3>
+                      <span className="text-xs font-mono text-slate-500">{rel.date ?? 'Released'}</span>
+                    </div>
+                    <div className="mt-4 space-y-4">
+                      {Object.entries(rel.sections).map(([secName, items]) => (
+                        <div key={secName}>
+                          <h4 className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-2">
+                            {secName}
+                          </h4>
+                          <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-600">
+                            {items.map((item, i) => (
+                              <li key={i}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : isCoreOverview ? (
               <div className="mt-8 space-y-8">
                 <section id="core-tree" className="surface-card rounded-3xl p-6 bg-white/95 scroll-mt-24">
                   <h2 className="text-xl font-bold text-slate-900">Core Architecture Tree</h2>

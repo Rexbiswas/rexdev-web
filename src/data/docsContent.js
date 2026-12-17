@@ -32,6 +32,7 @@ export const DOC_GROUPS = [
       { path: '/docs/api-reference', title: 'API Reference' },
       { path: '/docs/guides', title: 'Usage, Tree-Shaking & Compat' },
       { path: '/docs/examples', title: 'Verified Examples' },
+      { path: '/docs/releases', title: 'Releases & Changelog' },
       { path: '/docs/troubleshooting', title: 'Troubleshooting' },
     ],
   },

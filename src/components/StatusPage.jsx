@@ -1,6 +1,5 @@
 import { PACKAGE_META } from '../data/devkitData'
 import {
-  POLL_INTERVAL_MS,
   REGISTRY_ENDPOINT,
   usePackageStatus,
 } from '../hooks/usePackageStatus'
@@ -55,13 +54,6 @@ export default function StatusPage({ onNavigate }) {
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
               Rex DevKit Live Status
             </h1>
-            <p className="mt-2 text-sm sm:text-base text-slate-600">
-              Real-time availability and response telemetry for{' '}
-              <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-                {PACKAGE_META.npmName}
-              </code>
-              . Auto-checks every {POLL_INTERVAL_MS / 1000}s.
-            </p>
           </div>
 
           <div className="flex items-center gap-2">

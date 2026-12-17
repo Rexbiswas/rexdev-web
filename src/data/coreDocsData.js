@@ -1,10 +1,15 @@
+import generatedApi from '../generated/api.json'
+import generatedModules from '../generated/modules.json'
+
 /**
- * Complete, verified Core JavaScript Utilities inventory for @rexbiswas/devkit@0.2.1.
- * Every function, parameter, return type, edge case, and error behavior is sourced
- * from f:/major project/rex-devkit (src/core/**, docs/core/**, dist/index.d.ts).
+ * Hybrid Core JavaScript Utilities documentation:
+ * - Signatures, parameters, return types, import paths, and browserCompatibility
+ *   are derived automatically from src/generated/api.json.
+ * - Curated examples, edge cases, and error behavior are merged from human-authored metadata.
+ * - Newly added exports without curated examples automatically appear with hasExample: false.
  */
 
-export const CORE_CATEGORY_META = [
+const HUMAN_CATEGORY_META = [
   {
     id: 'array',
     path: '/docs/core/array',
@@ -1097,6 +1102,59 @@ export const CORE_CATEGORY_META = [
     ],
   },
 ]
+
+export const CORE_CATEGORY_META = HUMAN_CATEGORY_META.map((cat) => {
+  const genSub = generatedModules.coreSubmodules.find((s) => s.id === cat.id)
+  const genFns = generatedApi.entries.filter(
+    (e) => e.module === cat.id && e.kind === 'function'
+  )
+
+  const curatedByName = new Map(cat.functions.map((f) => [f.name, f]))
+  const mergedFunctions =
+    genFns.length > 0
+      ? genFns.map((gfn) => {
+          const curated = curatedByName.get(gfn.name)
+          if (curated) {
+            return {
+              ...curated,
+              signature: gfn.signature,
+              returnType: gfn.returnType,
+              browserCompatible: gfn.browserCompatible,
+              hasExample: true,
+            }
+          }
+          // Auto-detected new export without curated example yet
+          const defaultImport = `import { ${gfn.name} } from '${gfn.subpathImport ?? gfn.importPath}';`
+          return {
+            name: gfn.name,
+            description: gfn.description ?? 'Verified public export (documentation gap: summary pending).',
+            importStmt: defaultImport,
+            syntax: `${gfn.name}(${gfn.parameters.map((p) => p.name).join(', ')})`,
+            parameters: gfn.parameters.map((p) => ({
+              name: p.optional ? `${p.name}?` : p.name,
+              type: p.type,
+              note: 'Extracted from TypeScript declaration.',
+            })),
+            returnType: gfn.returnType,
+            signature: gfn.signature,
+            exampleTs: `${defaultImport}\n\n// Example pending for ${gfn.name}()`,
+            exampleJs: `${defaultImport}\n\n// Example pending for ${gfn.name}()`,
+            expectedOutput: 'Documentation gap: verified example pending.',
+            edgeCases: 'See TypeScript signature for parameter constraints.',
+            errorBehavior: 'See source implementation for runtime checks.',
+            related: [],
+            browserCompatible: gfn.browserCompatible,
+            hasExample: false,
+          }
+        })
+      : cat.functions
+
+  return {
+    ...cat,
+    implementedCount: genSub?.functionCount ?? mergedFunctions.length,
+    functions: mergedFunctions,
+  }
+})
 
 export const CORE_IMPLEMENTED_COUNT = CORE_CATEGORY_META.reduce(
   (acc, cat) => acc + cat.implementedCount,
