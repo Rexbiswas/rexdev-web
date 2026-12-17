@@ -1,4 +1,4 @@
-name: Website CI & Cloudflare Pages Deploy
+name: Website CI & Dual Deployment (Cloudflare + Vercel)
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
   deploy-cloudflare:
     name: Deploy to Cloudflare Pages
     needs: validate-and-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -75,14 +75,114 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=rexdev-web --branch=main
 
-      - name: Write Deployment Summary
+      - name: Record Cloudflare Status
         if: always()
         run: |
           {
-            echo "## Rex DevKit Website Deployment"
+            echo "### Cloudflare Pages"
+            echo "- **Outcome:** ${{ steps.cf-deploy.outcome }}"
+            echo "- **Project:** \`rexdev-web\` (branch \`main\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-vercel:
+    name: Deploy to Vercel
+    needs: validate-and-build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    outputs:
+      url: ${{ steps.vercel-deploy.outputs.url }}
+
+    steps:
+      - name: Checkout rexdev-web
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+
+      - name: Download built dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rexdev-web-dist
+          path: dist
+
+      - name: Verify Vercel secrets are configured
+        env:
+          V_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          V_ORG: ${{ secrets.VERCEL_ORG_ID }}
+          V_PROJECT: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$V_TOKEN" ] || [ -z "$V_ORG" ] || [ -z "$V_PROJECT" ]; then
+            echo "::error::Missing VERCEL_TOKEN, VERCEL_ORG_ID, or VERCEL_PROJECT_ID secret."
+            exit 1
+          fi
+
+      - name: Pull Vercel project settings
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Prepare Vercel Build Output (reuse verified dist/)
+        run: |
+          mkdir -p .vercel/output/static
+          cp -r dist/. .vercel/output/static/
+          cat << 'EOF' > .vercel/output/config.json
+          {
+            "version": 3,
+            "routes": [
+              { "handle": "filesystem" },
+              { "src": "/(.*)", "dest": "/index.html" }
+            ]
+          }
+          EOF
+
+      - name: Deploy prebuilt production bundle to Vercel
+        id: vercel-deploy
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          DEPLOY_URL="$(npx vercel deploy --prebuilt --prod --yes --token="${{ secrets.VERCEL_TOKEN }}")"
+          echo "url=${DEPLOY_URL}" >> "$GITHUB_OUTPUT"
+          echo "Deployed to Vercel: ${DEPLOY_URL}"
+
+      - name: Record Vercel Status
+        if: always()
+        run: |
+          {
+            echo "### Vercel"
+            echo "- **Outcome:** ${{ steps.vercel-deploy.outcome }}"
+            echo "- **URL:** ${{ steps.vercel-deploy.outputs.url || 'N/A' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deployment-report:
+    name: Dual Deployment Status Report
+    needs: [validate-and-build, deploy-cloudflare, deploy-vercel]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Write Dual Deployment Summary
+        run: |
+          {
+            echo "## Rex DevKit Dual Deployment Report"
             echo "- **Branch:** \`${{ github.ref_name }}\`"
             echo "- **Commit:** \`${{ github.sha }}\`"
-            echo "- **Build Status:** success"
-            echo "- **Cloudflare Deploy:** ${{ steps.cf-deploy.outcome }}"
+            echo "- **Validate & Build:** ${{ needs.validate-and-build.result }}"
+            echo "- **Cloudflare Pages:** ${{ needs.deploy-cloudflare.result }}"
+            echo "- **Vercel:** ${{ needs.deploy-vercel.result }}"
+            echo "- **Vercel URL:** ${{ needs.deploy-vercel.outputs.url || 'See Vercel dashboard' }}"
             echo "- **Workflow Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if any deployment failed
+        run: |
+          if [ "${{ needs.validate-and-build.result }}" != "success" ] || \
+             [ "${{ needs.deploy-cloudflare.result }}" != "success" ] || \
+             [ "${{ needs.deploy-vercel.result }}" != "success" ]; then
+            echo "::error::Dual deployment incomplete (build=${{ needs.validate-and-build.result }}, cloudflare=${{ needs.deploy-cloudflare.result }}, vercel=${{ needs.deploy-vercel.result }})."
+            exit 1
+          fi
