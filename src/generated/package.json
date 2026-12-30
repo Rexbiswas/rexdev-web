@@ -2,14 +2,16 @@
   "_generated": true,
   "_source": "@rexbiswas/devkit",
   "name": "@rexbiswas/devkit",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "All-in-one modular JavaScript and TypeScript developer toolkit.",
   "author": "Rex Biswas",
   "license": "MIT",
   "nodeEngine": ">=20.0.0",
   "exports": [
     ".",
-    "./core"
+    "./core",
+    "./security",
+    "./validation"
   ],
   "githubUrl": "https://github.com/Rexbiswas/rex-devkit",
   "npmUrl": "https://www.npmjs.com/package/@rexbiswas/devkit",
